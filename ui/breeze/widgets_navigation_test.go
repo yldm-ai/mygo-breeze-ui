@@ -162,17 +162,18 @@ func TestNavigationWidgetsKeepTheirBehavior(t *testing.T) {
 			if s.crumb != 1 || s.crumbChanged != 2 {
 				t.Fatalf("%s: Enter on Users chose %d, changed %d", name, s.crumb, s.crumbChanged)
 			}
+			// An item of a path is a link (ui.RoleLink), and a link takes Enter alone: Space scrolls the page instead of choosing, as it does in a browser and as NSPathControl and BreadcrumbBar behave.
 			s.crumb = -1
 			tester.Key(0, ui.KeySpace)
 			tester.Frame()
-			if s.crumb != 1 || s.crumbChanged != 3 {
-				t.Fatalf("%s: Space on Users chose %d, changed %d", name, s.crumb, s.crumbChanged)
+			if s.crumb != -1 || s.crumbChanged != 2 {
+				t.Fatalf("%s: Space on Users chose %d, changed %d; want a link to ignore Space", name, s.crumb, s.crumbChanged)
 			}
 			if err := tester.Click("Ada"); err != nil {
 				t.Fatalf("%s: click Ada: %v", name, err)
 			}
 			tester.Frame()
-			if s.crumb != 1 || s.crumbChanged != 3 {
+			if s.crumb != -1 || s.crumbChanged != 2 {
 				t.Fatalf("%s: a click on the last item chose %d, changed %d", name, s.crumb, s.crumbChanged)
 			}
 
