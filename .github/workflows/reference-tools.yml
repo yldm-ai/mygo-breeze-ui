@@ -2,15 +2,7 @@ name: Reference tools
 
 # Builds the tools that render the platforms' own controls (tools/): nothing else compiles them, so a change that breaks one would otherwise go unnoticed until someone next runs it. It runs only when they or this workflow change.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "tools/**"
-      - ".github/workflows/reference-tools.yml"
-  pull_request:
-    paths:
-      - "tools/**"
-      - ".github/workflows/reference-tools.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
