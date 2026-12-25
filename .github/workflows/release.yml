@@ -1,10 +1,8 @@
 name: Release
 
-# Releases main once CI has passed on it, with the version the Conventional Commits since the last tag call for (.github/scripts/next-version.sh). It updates and publishes only npm packages changed since that tag, then tags the release and publishes the Go command. The Go module's users take versions from these tags. Run it by hand to force a bump.
+# Releases every push to main, with the version the Conventional Commits since the last tag call for (.github/scripts/next-version.sh). It updates and publishes only npm packages changed since that tag, then tags the release and publishes the Go command. The Go module's users take versions from these tags. Run it by hand to force a bump.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -24,18 +22,17 @@ concurrency:
 jobs:
   release:
     name: Release
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
       - name: Next version
         id: version
         env:
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ github.sha }}
           BUMP: ${{ inputs.bump }}
         run: |
           version=$(.github/scripts/next-version.sh "$SHA" "$BUMP")
@@ -52,7 +49,7 @@ jobs:
           else
             echo "npm packages: none" >> "$GITHUB_STEP_SUMMARY"
           fi
-      # The version goes to main in a commit of its own, which the tag points at, so that the packages in the tagged tree carry it. The push only fast-forwards main from the commit CI tested: if main has moved since, its own CI run releases these commits with it.
+      # The version goes to main in a commit of its own, which the tag points at, so that the packages in the tagged tree carry it. The push only fast-forwards main from the commit this run started on: if main has moved since, its own run releases these commits with it.
       - name: Commit the version
         id: commit
         if: steps.version.outputs.version != ''
