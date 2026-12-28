@@ -13,7 +13,7 @@ import (
 //
 // macOS values are measured from AppKit's NSLevelIndicator and NSTextFinder's find bar rendered at 2x, as tools/appkit-reference renders the other controls, the colored ones drawn into an sRGB bitmap (the display's profile, which that script reads, gives the same grays but paler colors), or read from AppKit (NSFont.toolTipsFont, NSColor.systemYellow); AppKit draws tooltips, notifications and contact monograms out of a view's reach, so those are inferred. Windows values are WinUI 3's theme resources (ToolTip_themeresources.xaml, InfoBar_themeresources.xaml and InfoBar.xaml, ProgressBar_themeresources.xaml, RatingControl_themeresources.xaml and RatingControl.cpp, PersonPicture_themeresources.xaml, PersonPicture.xaml, PersonPicture.cpp and InitialsGenerator.cpp, Common_themeresources_any.xaml, AcrylicBrush_themeresources.xaml). GNOME values are libadwaita 1.10.0's stylesheet (_tooltip.scss, _misc.scss for toasts, _level-bar.scss, _avatar.scss, _toolbars.scss for the search bar, _colors.scss), adw-toast-widget.ui and .c, adw-avatar.c and its icons/adw-avatar-default.svg, adwaita-icon-theme 51.0's window-close-symbolic, and GTK 4.24.0's gtktooltip.c, gtktooltipwindow.ui and gtklevelbar.c; GNOME has no rating control, so its stars are GNOME Software's (gs-star-widget.c, gs-star-image.c, gs-review-dialog.ui and style.css of 51.0).
 
-// Tooltip shows text by anchor while the pointer rests on it or the keyboard focus comes to it, in the platform's tooltip: a small panel below the element on macOS, WinUI's ToolTip above it on Windows, and GTK's tooltip below it on GNOME. It is built on ui.TooltipBase, so the timing, Escape, a disabled anchor showing none and the one-at-a-time rule are MyGo's. Assistive technology does not read the tip, so text becomes anchor's Description, as Element.Tooltip makes it; unlike Element.Tooltip, which keeps a Description given before it, Tooltip replaces one, as package ui offers no way to read it: give a Description of your own after Tooltip. It returns anchor, as Element.Tooltip does, whose counterpart it is.
+// Tooltip shows text by anchor while the pointer rests on it or the keyboard focus comes to it, in the platform's tooltip: a small panel below the element on macOS, WinUI's ToolTip above it on Windows, and GTK's tooltip below it on GNOME. It is built on ui.TooltipBase, so the timing, Escape and the one-at-a-time rule are MyGo's; a disabled anchor shows none, unlike ui.TooltipBase's, which shows its tip under the pointer. Assistive technology does not read the tip, so text becomes anchor's Description, as Element.Tooltip makes it; unlike Element.Tooltip, which keeps a Description given before it, Tooltip replaces one, as package ui offers no way to read it: give a Description of your own after Tooltip. It returns anchor, as Element.Tooltip does, whose counterpart it is.
 func Tooltip(c *ui.Context, anchor ui.Element, text string) ui.Element {
 	if text == "" || !anchor.Valid() {
 		// ui.TooltipBase needs an anchor of the frame; Element.Tooltip on an empty Element does nothing too.
@@ -24,10 +24,15 @@ func Tooltip(c *ui.Context, anchor ui.Element, text string) ui.Element {
 	return anchor
 }
 
-// platformTooltip shows text as anchor's tooltip in the platform's look, on ui.TooltipBase, without touching anchor's Description: Tooltip gives it one, IconButton does not, as its tooltip is its name.
+// platformTooltip shows text as anchor's tooltip in the platform's look, on ui.TooltipBase, without touching anchor's Description: Tooltip gives it one, IconButton does not, as its tooltip is its name. A disabled anchor shows none (tooltipOff).
 func platformTooltip(c *ui.Context, anchor ui.Element, text string) {
+	shown := false
+	if tooltipOff(c, anchor, &shown) {
+		return
+	}
 	p := PlatformOf(c)
 	ui.TooltipBase(c, anchor, func(tip ui.Element) {
+		shown = true
 		switch p {
 		case Windows:
 			fluentTooltip(c, anchor, tip)
@@ -38,6 +43,22 @@ func platformTooltip(c *ui.Context, anchor ui.Element, text string) {
 		}
 		tip.Children(func() { ui.Text(c, text) })
 	})
+}
+
+// tooltipOff reports whether anchor is disabled, so that it takes no tooltip: ui.TooltipBase shows a disabled anchor's too since MyGo 0.11. The caller may disable what a widget returns, or an element around it, after the tooltip is built, so the state is also read as the window is painted, for the next build. A box of the overlay reads it, as anchor's own Draw and DrawOver are its look's. It asks for that build when the state changed under a tip that shows, as *shown tells, or when anchor is enabled again, whose tip may be due.
+func tooltipOff(c *ui.Context, anchor ui.Element, shown *bool) bool {
+	off := ui.Local(anchor, "breeze-tooltip-off", func() bool { return false })
+	disabled := disabledOnce(anchor)
+	ui.Overlay(c, func() {
+		ui.Box(c).Absolute().Size(1, 1).IgnoreInput(true).AccessHidden(true).Draw(func(*ui.Painter, ui.Rect) {
+			was := *off
+			*off = disabled()
+			if *off != was && (*shown || was) {
+				c.AnimationFrame()
+			}
+		})
+	})
+	return *off || anchor.IsDisabled()
 }
 
 // macTooltip draws an AppKit tooltip: text in NSFont.toolTipsFont (11 points, read from AppKit), in a light or dark panel with a hairline edge, below the element. AppKit draws tooltips in a window of its own, which does not render offscreen: the panel's colors, padding, corners and shadow are inferred, following the menus of mac.go.

@@ -395,6 +395,44 @@ func TestTooltipFollowsTheFocusAndDisabled(t *testing.T) {
 	}
 }
 
+// TestTooltipFollowsDisabledChanges checks on every platform that a tip goes as its anchor, or an element around it, is disabled under the resting pointer, and comes back once it is enabled again.
+func TestTooltipFollowsDisabledChanges(t *testing.T) {
+	for _, p := range Platforms {
+		for _, around := range []bool{false, true} {
+			off := false
+			tester := ui.NewTester(func(c *ui.Context) {
+				Preview(c, p, func() {
+					Use(c)
+					ui.Column(c).Padding(120, 40).AlignItems(ui.Start).Children(func() {
+						b := Tooltip(c, Button(c, "Save"), "Saves the document")
+						if !around {
+							b.Disabled(off)
+						}
+					}).Disabled(around && off)
+				})
+			}, 400, 400)
+			tester.Frame()
+			b, ok := tester.Find("Save")
+			if !ok {
+				t.Fatalf("%v: the anchor is missing", p)
+			}
+			tester.Move(b.X+b.W/2, b.Y+b.H/2)
+			for _, off = range []bool{false, true, false} {
+				tester.Frame()
+				tester.Frame()
+				if off && tester.HasText("Saves the document") {
+					t.Errorf("%v, around %v: the tip stayed as its anchor was disabled", p, around)
+				}
+				tester.Advance(time.Second)
+				tester.Frame()
+				if got := tester.HasText("Saves the document"); got == off {
+					t.Errorf("%v, around %v: disabled %v, the tip shows: %v", p, around, off, got)
+				}
+			}
+		}
+	}
+}
+
 // TestToastEscapeAndTypes checks on every platform that every Type, known or not, shows the toast's title and description, and that Escape closes the toast the keyboard focus is in without running its action.
 func TestToastEscapeAndTypes(t *testing.T) {
 	for _, p := range Platforms {
