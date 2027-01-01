@@ -11,9 +11,9 @@
   },
   "dependencies": {
     "@tanstack/react-form": "^1.33.6",
-    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.172.1",
-    "@tanstack/react-table": "^9.3.7",
+    "@tanstack/react-table": "^9.3.8",
     "@yldm-tech/ai-logo": "^1.23.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
